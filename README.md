@@ -1,13 +1,13 @@
 
 # CircuitShift
 
-A lightweight circuit puzzle game built with Python and Tkinter. Rotate tiles, reconnect circuits, restore power to the grid, and challenge yourself to solve puzzles in fewer moves.
+CircuitShift is a simple circuit-based puzzle game made with Python and Tkinter. Rotate tiles, connect wires, and restore electricity across the entire board. Try to complete each puzzle in as few moves as possible.
 
 ![CircuitShift gameplay](assets/gameplay.png)
 
-## Play
+## Getting Started
 
-Requires Python 3.9+ with Tkinter. No external Python packages are required.
+Requires Python 3.9 or newer with Tkinter. No additional Python libraries are needed.
 
 ```bash
 git clone https://github.com/b8mi/CircuitShift.git
@@ -15,141 +15,135 @@ cd CircuitShift
 python main.py
 ```
 
-On Debian/Ubuntu, install `python3-tk` if Tkinter is missing. On Windows, Tkinter is included with the standard Python installer.
+If you are using Debian or Ubuntu, you may need to install `python3-tk`. Windows users normally have Tkinter included with Python.
 
-## Rules
+## How to Play
 
-The star represents the power source. Rotate the tiles until every tile receives power and no wire ends are left disconnected.
+The star marks the main power source. Rotate the tiles until every tile is powered and all wire connections are complete.
 
-There is no time limit, but solving puzzles faster and using fewer moves earns a higher score.
+Take your time or challenge yourself by completing puzzles faster and using fewer moves to earn a better score.
 
-## Controls
+## Keyboard and Mouse Controls
 
-| Control | Action |
+| Key / Input | Action |
 | --- | --- |
 | Left click / Space | Rotate clockwise |
 | Right click / Enter | Rotate counterclockwise |
-| Arrow keys | Select tile |
+| Arrow keys | Navigate between tiles |
 | Z / Ctrl+Z | Undo |
 | Y / Ctrl+Y | Redo |
-| H | Apply hint |
-| R | Restart current puzzle |
-| T | Switch dark/light theme |
+| H | Use a hint |
+| R | Restart the puzzle |
+| T | Change theme |
 | P / Esc | Pause or resume |
 
-## Features
+## Game Features
 
-- Four board sizes: 5×5, 7×7, 9×9 and 11×11.
-- Randomly generated, solvable circuit puzzles.
-- Daily 7×7 puzzle challenge.
-- Animated electrical pulses and live connection tracking.
-- Optional markers for disconnected wire ends.
-- Undo and redo functionality.
-- Hints for difficult puzzles.
-- Live timer and move counter.
-- Personal best move tracking for each difficulty.
-- Separate personal records for daily puzzles.
-- Notifications when a personal move record is beaten.
-- Restart button to retry the same puzzle.
-- Dark and light themes with automatically saved preferences.
-- Local high scores and leaderboards.
-- Automatic progress saving and resuming.
-- Responsive layout with mouse and keyboard support.
+- Four different board sizes: 5x5, 7x7, 9x9 and 11x11.
+- Randomly generated solvable puzzles.
+- A new daily 7x7 challenge.
+- Animated electrical pulses.
+- Real-time tracking of powered tiles.
+- Optional disconnected wire indicators.
+- Undo and redo support.
+- Hints when you get stuck.
+- Timer and move counter.
+- Fewest-move records for each difficulty.
+- Individual records for daily challenges.
+- Personal best notifications.
+- Restart the current puzzle without generating a new one.
+- Dark and light themes.
+- Local leaderboards and high scores.
+- Automatically saved progress and preferences.
+- Mouse and keyboard support.
 
-## Personal Bests
+## Beat Your Personal Best
 
-CircuitShift records the fewest moves you have used to complete a puzzle.
+The game keeps track of your lowest move count for completed puzzles across different difficulty levels.
 
-Personal records are tracked separately for each difficulty and daily challenge. Restart a puzzle to attempt a better solution without losing your previous records.
+Daily challenges have their own separate records. You can restart the same puzzle and experiment with different solutions to improve your previous result.
 
-Move records are stored independently of high scores.
+Move records are saved separately from high scores.
 
-## Restarting a Puzzle
+## Restarting
 
-Click the Restart button or press R to restore the current puzzle to its original arrangement.
+Press R or click the Restart button to return the current puzzle to its starting arrangement.
 
-Restarting resets:
+This resets the move counter, timer, hints, and undo/redo history without removing your previous records or generating another puzzle.
 
-- Move counter
-- Timer
-- Hints used
-- Undo and redo history
+## Appearance
 
-Your personal records and high scores remain unchanged.
+Choose between two available themes:
 
-## Themes
+- Dark mode: A darker, neon-inspired circuit board.
+- Light mode: A brighter and cleaner appearance.
 
-CircuitShift supports two visual themes:
+Switch themes using the interface button or by pressing T.
 
-- Dark: The original neon-inspired appearance.
-- Light: A brighter interface with contrasting circuit colors.
+Your preferred theme is automatically remembered between sessions, and changing it does not reset your progress.
 
-Click the theme button or press T to switch between themes at any time.
+## Score System
 
-Your selected theme is saved automatically, and switching themes does not interrupt your puzzle.
-
-## Scoring
-
-Your final score depends on the board size, number of moves, elapsed time and hints used.
+Scores are calculated using the board size, moves taken, time spent and hints used.
 
 ```python
 max(0, tiles * 120 - moves * 12 - seconds * 2 - hints * 100)
 ```
 
-Undo and redo actions count as moves. Hints count as moves and include an additional score penalty.
+Undo and redo actions also count as moves. Using hints adds an extra score penalty.
 
-Progress, preferences, high scores and personal records are stored locally in:
+Game progress, scores, personal records and preferences are saved locally at:
 
 ```text
 ~/.circuitshift/save.json
 ```
 
-## How It Works
+## Behind the Game
 
-Each circuit tile uses a four-bit mask to represent its connections.
+Each tile is represented using a four-bit mask that determines its wire connections.
 
-A randomized spanning tree generates a connected circuit, with additional edges creating branches and cycles. The tiles are then rotated to scramble the board.
+Puzzles are created using a randomized spanning tree, with extra edges added to introduce branches and cycles. The tiles are then randomly rotated.
 
-The engine uses breadth-first search (BFS) to determine which tiles receive power and identify disconnected wire ends.
+Breadth-first search (BFS) is used to check which tiles are connected to the power source and detect incomplete connections.
 
-Every generated puzzle has at least one valid solution, although multiple solutions may exist.
+Every generated board has at least one valid solution.
 
-## Project Structure
+## File Structure
 
 ```text
 CircuitShift/
-├── main.py              Interface and application controller
-├── engine.py            Puzzle generation and game logic
-├── storage.py           Local saves and personal records
-├── assets/              Gameplay screenshots
-├── tests/               Engine and interface tests
-└── .github/workflows/   Continuous integration
+├── main.py              Game interface and controls
+├── engine.py            Puzzle generation and logic
+├── storage.py           Saves, scores and records
+├── assets/              Game screenshots
+├── tests/               Game tests
+└── .github/workflows/   Automated testing
 ```
 
-## Tests
+## Running Tests
 
-Run the test suite:
+Run the available unit tests:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-Run the graphical interface smoke test:
+Test the graphical interface:
 
 ```bash
 python -m tests.gui_smoke
 ```
 
-On Linux with Xvfb:
+For Linux environments using Xvfb:
 
 ```bash
 xvfb-run -a python -m tests.gui_smoke
 ```
 
-## Feedback and Contributions
+## Contributions and Suggestions
 
-Suggestions, bug reports and feature requests are welcome.
+Have an idea that could improve the game? Found a bug or something that could work better?
 
-Feel free to open an issue, start a discussion or submit a pull request.
+Feel free to open a discussion, submit an issue or contribute through a pull request.
 
 https://github.com/b8mi/CircuitShift/discussions
