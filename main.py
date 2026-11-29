@@ -8,15 +8,24 @@ from tkinter import messagebox
 from engine import Game, SIZES, DIRECTIONS
 from storage import Storage
 
-BG = '#09111f'
-PANEL = '#101d30'
-TILE = '#14253b'
-POWER = '#163b41'
-TEXT = '#e9f5ff'
-MUTED = '#8ca6c1'
-ACCENT = '#59f5c3'
-BLUE = '#63b9ff'
-RED = '#ff829a'
+THEMES = {
+    'Dark': {
+        'BG': '#09111f', 'PANEL': '#101d30', 'TILE': '#14253b',
+        'POWER': '#163b41', 'TEXT': '#e9f5ff', 'MUTED': '#8ca6c1',
+        'ACCENT': '#59f5c3', 'BLUE': '#63b9ff', 'RED': '#ff829a',
+        'BUTTON_TEXT': '#09111f', 'FRAME_EDGE': '#28415b', 'HINT_EDGE': '#e9d279',
+        'POWER_EDGE': '#234158', 'TILE_EDGE': '#1b3048', 'WIRE': '#557b9e',
+        'GLOW': '#235d57', 'PARTICLE': '#effff9'
+    },
+    'Light': {
+        'BG': '#f2f6fb', 'PANEL': '#ffffff', 'TILE': '#e1eaf4',
+        'POWER': '#c5eee0', 'TEXT': '#162b40', 'MUTED': '#52677e',
+        'ACCENT': '#007d60', 'BLUE': '#1765ae', 'RED': '#b92746',
+        'BUTTON_TEXT': '#ffffff', 'FRAME_EDGE': '#a8bed3', 'HINT_EDGE': '#a66b00',
+        'POWER_EDGE': '#82c5b1', 'TILE_EDGE': '#b7c8d9', 'WIRE': '#647d98',
+        'GLOW': '#a0ddcb', 'PARTICLE': '#ffffff'
+    }
+}
 FONT = 'Segoe UI'
 
 
@@ -34,6 +43,9 @@ class CircuitShift:
         self.root = root
         self.storage = storage or Storage()
         self.game = self.storage.restore() or Game()
+        saved_theme = self.storage.data['settings'].get('theme', 'Dark')
+        self.theme = saved_theme if isinstance(saved_theme, str) and saved_theme in THEMES else 'Dark'
+        self.palette = THEMES[self.theme]
         self.selected = self.game.source
         self.paused = False
         self.last_tick = time.monotonic()
@@ -48,7 +60,7 @@ class CircuitShift:
         self.leaks = tk.BooleanVar(value=bool(self.storage.data['settings'].get('leaks', True)))
         self.difficulty = tk.StringVar(value=self.game.difficulty)
         self.root.title('CircuitShift | Connect the grid')
-        self.root.configure(bg=BG)
+        self.root.configure(bg=self.palette['BG'])
         self.root.geometry('920x790')
         self.root.minsize(700, 640)
         self.build()
@@ -57,50 +69,51 @@ class CircuitShift:
         self.refresh()
         self.tick()
 
-    def label(self, parent, text='', size=12, color=TEXT, bold=False, bg=PANEL, **kwargs):
-        return tk.Label(parent, text=text, font=(FONT, size, 'bold' if bold else 'normal'), fg=color, bg=bg, **kwargs)
+    def label(self, parent, text='', size=12, color=None, bold=False, bg=None, **kwargs):
+        return tk.Label(parent, text=text, font=(FONT, size, 'bold' if bold else 'normal'), fg=self.palette['TEXT'] if color is None else color, bg=self.palette['PANEL'] if bg is None else bg, **kwargs)
 
     def button(self, parent, text, command, primary=False):
-        return tk.Button(parent, text=text, command=command, font=(FONT, 10, 'bold'), bg=ACCENT if primary else TILE, fg=BG if primary else TEXT, activebackground=BLUE, activeforeground=BG, relief='flat', bd=0, padx=12, pady=8, cursor='hand2', highlightthickness=0, disabledforeground=MUTED)
+        return tk.Button(parent, text=text, command=command, font=(FONT, 10, 'bold'), bg=self.palette['ACCENT'] if primary else self.palette['TILE'], fg=self.palette['BUTTON_TEXT'] if primary else self.palette['TEXT'], activebackground=self.palette['BLUE'], activeforeground=self.palette['BUTTON_TEXT'], relief='flat', bd=0, padx=12, pady=8, cursor='hand2', highlightthickness=0, disabledforeground=self.palette['MUTED'])
 
     def build(self):
-        header = tk.Frame(self.root, bg=BG)
+        header = tk.Frame(self.root, bg=self.palette['BG'])
         header.pack(fill='x', padx=24, pady=(18, 10))
-        title = tk.Frame(header, bg=BG)
+        title = tk.Frame(header, bg=self.palette['BG'])
         title.pack(side='left')
-        self.label(title, 'CIRCUIT / SHIFT', 24, ACCENT, True, BG).pack(anchor='w')
-        self.label(title, 'ROTATE  /  CONNECT  /  RECHARGE', 9, MUTED, True, BG).pack(anchor='w')
+        self.label(title, 'CIRCUIT / SHIFT', 24, self.palette['ACCENT'], True, self.palette['BG']).pack(anchor='w')
+        self.label(title, 'ROTATE  /  CONNECT  /  RECHARGE', 9, self.palette['MUTED'], True, self.palette['BG']).pack(anchor='w')
         self.button(header, 'How to play', self.help).pack(side='right', padx=(8, 0))
         self.button(header, 'Records', self.show_records).pack(side='right')
-        toolbar = tk.Frame(self.root, bg=PANEL, padx=12, pady=10)
+        self.button(header, 'Light theme' if self.theme == 'Dark' else 'Dark theme', self.toggle_theme).pack(side='right', padx=(0, 8))
+        toolbar = tk.Frame(self.root, bg=self.palette['PANEL'], padx=12, pady=10)
         toolbar.pack(fill='x', padx=24, pady=(0, 10))
-        self.mode_label = self.label(toolbar, '', 10, BLUE, True)
+        self.mode_label = self.label(toolbar, '', 10, self.palette['BLUE'], True)
         self.mode_label.pack(side='left', padx=(0, 10))
         menu = tk.OptionMenu(toolbar, self.difficulty, *SIZES)
-        menu.configure(bg=TILE, fg=TEXT, activebackground=BLUE, activeforeground=BG, relief='flat', bd=0, highlightthickness=0, font=(FONT, 10), width=8)
-        menu['menu'].configure(bg=PANEL, fg=TEXT, activebackground=BLUE, activeforeground=BG)
+        menu.configure(bg=self.palette['TILE'], fg=self.palette['TEXT'], activebackground=self.palette['BLUE'], activeforeground=self.palette['BUTTON_TEXT'], relief='flat', bd=0, highlightthickness=0, font=(FONT, 10), width=8)
+        menu['menu'].configure(bg=self.palette['PANEL'], fg=self.palette['TEXT'], activebackground=self.palette['BLUE'], activeforeground=self.palette['BUTTON_TEXT'])
         menu.pack(side='left')
         self.button(toolbar, 'New game', self.new_free, True).pack(side='left', padx=8)
         self.button(toolbar, 'Daily', self.new_daily).pack(side='left')
         self.pause_button = self.button(toolbar, 'Pause', self.toggle_pause)
         self.pause_button.pack(side='right')
-        tk.Checkbutton(toolbar, text='Show leaks', variable=self.leaks, command=self.toggle_leaks, bg=PANEL, fg=MUTED, selectcolor=TILE, activebackground=PANEL, activeforeground=TEXT, font=(FONT, 10), highlightthickness=0).pack(side='right', padx=8)
-        stats = tk.Frame(self.root, bg=BG)
+        tk.Checkbutton(toolbar, text='Show leaks', variable=self.leaks, command=self.toggle_leaks, bg=self.palette['PANEL'], fg=self.palette['MUTED'], selectcolor=self.palette['TILE'], activebackground=self.palette['PANEL'], activeforeground=self.palette['TEXT'], font=(FONT, 10), highlightthickness=0).pack(side='right', padx=8)
+        stats = tk.Frame(self.root, bg=self.palette['BG'])
         stats.pack(fill='x', padx=24, pady=(0, 8))
         self.values = {}
         for key, title in [('power', 'POWERED'), ('moves', 'MOVES'), ('time', 'TIME'), ('hints', 'HINTS'), ('best', 'BEST SCORE'), ('best_moves', 'BEST MOVES')]:
-            box = tk.Frame(stats, bg=PANEL, padx=10, pady=6)
+            box = tk.Frame(stats, bg=self.palette['PANEL'], padx=10, pady=6)
             box.pack(side='left', fill='x', expand=True, padx=2)
-            self.label(box, title, 9, MUTED, True).pack(anchor='w')
-            self.values[key] = self.label(box, '--', 18, ACCENT if key in ('power', 'best_moves') else TEXT, True)
+            self.label(box, title, 9, self.palette['MUTED'], True).pack(anchor='w')
+            self.values[key] = self.label(box, '--', 18, self.palette['ACCENT'] if key in ('power', 'best_moves') else self.palette['TEXT'], True)
             self.values[key].pack(anchor='w')
-        self.canvas = tk.Canvas(self.root, bg=BG, highlightthickness=0, cursor='hand2', takefocus=True)
+        self.canvas = tk.Canvas(self.root, bg=self.palette['BG'], highlightthickness=0, cursor='hand2', takefocus=True)
         self.canvas.pack(fill='both', expand=True, padx=24)
         self.canvas.bind('<Configure>', lambda event: self.draw())
         self.canvas.bind('<Button-1>', lambda event: self.click(event, 1))
         self.canvas.bind('<Button-3>', lambda event: self.click(event, -1))
         self.canvas.bind('<Button-2>', lambda event: self.click(event, -1))
-        footer = tk.Frame(self.root, bg=BG)
+        footer = tk.Frame(self.root, bg=self.palette['BG'])
         footer.pack(fill='x', padx=24, pady=(8, 18))
         self.undo_button = self.button(footer, 'Undo  Z', self.undo)
         self.undo_button.pack(side='left')
@@ -109,12 +122,12 @@ class CircuitShift:
         self.hint_button = self.button(footer, 'Hint  H', self.hint)
         self.hint_button.pack(side='left')
         self.button(footer, 'Restart  R', self.restart).pack(side='left', padx=6)
-        self.status = self.label(footer, '', 10, MUTED, False, BG, anchor='e', justify='right')
+        self.status = self.label(footer, '', 10, self.palette['MUTED'], False, self.palette['BG'], anchor='e', justify='right')
         self.status.pack(side='right', fill='x', expand=True, padx=(8, 0))
         self.canvas.focus_set()
 
     def bind_keys(self):
-        bindings = {'<Up>': lambda: self.select(-1, 0), '<Down>': lambda: self.select(1, 0), '<Left>': lambda: self.select(0, -1), '<Right>': lambda: self.select(0, 1), '<space>': lambda: self.turn(self.selected, 1), '<Return>': lambda: self.turn(self.selected, -1), '<z>': self.undo, '<y>': self.redo, '<h>': self.hint, '<r>': self.restart, '<R>': self.restart, '<p>': self.toggle_pause, '<Escape>': self.toggle_pause, '<Control-z>': self.undo, '<Control-y>': self.redo}
+        bindings = {'<Up>': lambda: self.select(-1, 0), '<Down>': lambda: self.select(1, 0), '<Left>': lambda: self.select(0, -1), '<Right>': lambda: self.select(0, 1), '<space>': lambda: self.turn(self.selected, 1), '<Return>': lambda: self.turn(self.selected, -1), '<z>': self.undo, '<y>': self.redo, '<h>': self.hint, '<r>': self.restart, '<R>': self.restart, '<t>': self.toggle_theme, '<T>': self.toggle_theme, '<p>': self.toggle_pause, '<Escape>': self.toggle_pause, '<Control-z>': self.undo, '<Control-y>': self.redo}
         for key, action in bindings.items():
             self.root.bind(key, lambda event, fn=action: self.key_action(fn))
 
@@ -195,6 +208,20 @@ class CircuitShift:
     def flash(self, message, seconds=3):
         self.notice = message
         self.notice_until = time.monotonic() + seconds
+
+    def toggle_theme(self):
+        self.advance_clock()
+        self.theme = 'Light' if self.theme == 'Dark' else 'Dark'
+        self.palette = THEMES[self.theme]
+        self.storage.data['settings']['theme'] = self.theme
+        self.root.configure(bg=self.palette['BG'])
+        self.geometry = None
+        for widget in self.root.winfo_children():
+            widget.destroy()
+        self.build()
+        self.save()
+        self.refresh()
+        self.canvas.focus_set()
 
     def toggle_leaks(self):
         self.storage.data['settings']['leaks'] = self.leaks.get()
@@ -291,7 +318,7 @@ class CircuitShift:
             message = f'Complete!  +{self.game.score} points'
         else:
             message = f'{len(state.leaks)} open ends  ·  {state.connections} links'
-        self.status.configure(text=message, fg=ACCENT if state.solved else MUTED)
+        self.status.configure(text=message, fg=self.palette['ACCENT'] if state.solved else self.palette['MUTED'])
 
     def draw(self):
         c = self.canvas
@@ -305,7 +332,7 @@ class CircuitShift:
         x, y = (width - cell * size) / 2, (height - cell * size) / 2
         self.geometry = x, y, cell
         state = self.game.analysis
-        c.create_rectangle(x - 7, y - 7, x + size * cell + 7, y + size * cell + 7, fill=PANEL, outline='#28415b', width=1)
+        c.create_rectangle(x - 7, y - 7, x + size * cell + 7, y + size * cell + 7, fill=self.palette['PANEL'], outline=self.palette['FRAME_EDGE'], width=1)
         for index, mask in enumerate(self.game.board):
             row, col = divmod(index, size)
             left, top = x + col * cell, y + row * cell
@@ -313,48 +340,48 @@ class CircuitShift:
             powered = index in state.powered
             selected = index == self.selected
             hinted = index == self.hint_tile and time.monotonic() < self.hint_until
-            edge = '#e9d279' if hinted else BLUE if selected else '#234158' if powered else '#1b3048'
-            c.create_rectangle(left + 2, top + 2, left + cell - 2, top + cell - 2, fill=POWER if powered else TILE, outline=edge, width=2 if selected or hinted else 1)
-            color = ACCENT if powered else '#557b9e'
+            edge = self.palette['HINT_EDGE'] if hinted else self.palette['BLUE'] if selected else self.palette['POWER_EDGE'] if powered else self.palette['TILE_EDGE']
+            c.create_rectangle(left + 2, top + 2, left + cell - 2, top + cell - 2, fill=self.palette['POWER'] if powered else self.palette['TILE'], outline=edge, width=2 if selected or hinted else 1)
+            color = self.palette['ACCENT'] if powered else self.palette['WIRE']
             for bit, dr, dc, _ in DIRECTIONS:
                 if not mask & bit:
                     continue
                 ex, ey = cx + dc * cell / 2, cy + dr * cell / 2
                 if powered:
-                    c.create_line(cx, cy, ex, ey, fill='#235d57', width=max(4, cell * .15), capstyle='round')
+                    c.create_line(cx, cy, ex, ey, fill=self.palette['GLOW'], width=max(4, cell * .15), capstyle='round')
                 c.create_line(cx, cy, ex, ey, fill=color, width=max(2, cell * .065), capstyle='round')
                 if self.leaks.get() and (index, bit) in state.leaks:
                     lx, ly = cx + dc * cell * .38, cy + dr * cell * .38
                     radius = max(2, cell * .055)
-                    c.create_oval(lx - radius, ly - radius, lx + radius, ly + radius, fill=RED, outline='')
+                    c.create_oval(lx - radius, ly - radius, lx + radius, ly + radius, fill=self.palette['RED'], outline='')
                 elif powered:
                     progress = ((self.phase / 24) + index * .037) % 1
                     px, py = cx + dc * cell * .43 * progress, cy + dr * cell * .43 * progress
                     radius = max(1, cell * .023)
-                    c.create_oval(px - radius, py - radius, px + radius, py + radius, fill='#effff9', outline='')
+                    c.create_oval(px - radius, py - radius, px + radius, py + radius, fill=self.palette['PARTICLE'], outline='')
             radius = max(3, cell * (.16 if index == self.game.source else .085))
-            c.create_oval(cx - radius, cy - radius, cx + radius, cy + radius, fill=BG if index == self.game.source else color, outline=color, width=max(1, cell * .035))
+            c.create_oval(cx - radius, cy - radius, cx + radius, cy + radius, fill=self.palette['BG'] if index == self.game.source else color, outline=color, width=max(1, cell * .035))
             if index == self.game.source:
-                c.create_text(cx, cy, text='✦', fill=ACCENT, font=(FONT, max(8, int(cell * .19)), 'bold'))
+                c.create_text(cx, cy, text='✦', fill=self.palette['ACCENT'], font=(FONT, max(8, int(cell * .19)), 'bold'))
         if self.paused or state.solved:
             self.overlay(width, height, state.solved)
 
     def overlay(self, width, height, solved):
         c = self.canvas
-        c.create_rectangle(0, 0, width, height, fill=BG, stipple='gray50', outline='')
+        c.create_rectangle(0, 0, width, height, fill=self.palette['BG'], stipple='gray50', outline='')
         cx, cy = width / 2, height / 2
         half = min(190, width / 2 - 12)
-        c.create_rectangle(cx - half, cy - 93, cx + half, cy + 93, fill=PANEL, outline=ACCENT if solved else BLUE, width=2)
-        c.create_text(cx, cy - 55, text='GRID RESTORED' if solved else 'PAUSED', fill=ACCENT if solved else TEXT, font=(FONT, 22, 'bold'))
-        c.create_text(cx, cy - 20, text=f'{self.game.score:,} points  /  {clock_text(self.game.elapsed)}' if solved else 'Your progress is saved.', fill=MUTED, font=(FONT, 12))
+        c.create_rectangle(cx - half, cy - 93, cx + half, cy + 93, fill=self.palette['PANEL'], outline=self.palette['ACCENT'] if solved else self.palette['BLUE'], width=2)
+        c.create_text(cx, cy - 55, text='GRID RESTORED' if solved else 'PAUSED', fill=self.palette['ACCENT'] if solved else self.palette['TEXT'], font=(FONT, 22, 'bold'))
+        c.create_text(cx, cy - 20, text=f'{self.game.score:,} points  /  {clock_text(self.game.elapsed)}' if solved else 'Your progress is saved.', fill=self.palette['MUTED'], font=(FONT, 12))
         if solved:
             best = self.current_best_moves()
             best_text = '--' if best is None else str(best)
             summary = f'{self.game.moves} moves  /  Best: {best_text}'
             if self.new_move_record:
                 summary = f'New personal best! {self.game.moves} moves'
-            c.create_text(cx, cy + 10, text=summary, fill=ACCENT if self.new_move_record else TEXT, font=(FONT, 11, 'bold'))
-        c.create_text(cx, cy + 49, text='Press R to retry or start a new puzzle' if solved else 'Press P or Resume to continue', fill=TEXT, font=(FONT, 11))
+            c.create_text(cx, cy + 10, text=summary, fill=self.palette['ACCENT'] if self.new_move_record else self.palette['TEXT'], font=(FONT, 11, 'bold'))
+        c.create_text(cx, cy + 49, text='Press R to retry or start a new puzzle' if solved else 'Press P or Resume to continue', fill=self.palette['TEXT'], font=(FONT, 11))
 
     def tick(self):
         self.advance_clock()
@@ -368,7 +395,7 @@ class CircuitShift:
         self.update_status(self.game.analysis)
         if not self.paused:
             self.draw()
-        self.root.after(85, self.tick)
+        self.tick_id = self.root.after(85, self.tick)
 
     def modal(self, title, size):
         was_paused = self.paused
@@ -377,7 +404,7 @@ class CircuitShift:
         self.refresh()
         window = tk.Toplevel(self.root)
         window.title(title)
-        window.configure(bg=PANEL)
+        window.configure(bg=self.palette['PANEL'])
         window.geometry(size)
         window.transient(self.root)
         window.grab_set()
@@ -394,29 +421,31 @@ class CircuitShift:
         return window, dismiss
 
     def help(self):
-        window, dismiss = self.modal('How to play', '470x530')
-        self.label(window, 'CONNECT THE GRID', 20, ACCENT, True).pack(anchor='w', padx=20, pady=(20, 12))
-        instructions = [('Goal', 'Connect every tile to the central star with no open circuit ends.'), ('Rotate', 'Left click / Space: clockwise. Right click / Enter: counterclockwise.'), ('Navigate', 'Arrow keys move the selection. Z undoes, Y redoes, H gives a hint.'), ('Restart', 'Press R or click Restart to retry the same puzzle from the beginning.'), ('Score', 'Fewer moves, hints and seconds earn more points. Undo and redo count as moves.'), ('Best moves', 'Personal bests are saved separately for each free-play difficulty and each daily puzzle. Hints count as moves.'), ('Daily', 'One deterministic 7×7 puzzle per local calendar date.')]
+        window, dismiss = self.modal('How to play', '470x610')
+        self.label(window, 'CONNECT THE GRID', 20, self.palette['ACCENT'], True).pack(anchor='w', padx=20, pady=(20, 12))
+        instructions = [('Goal', 'Connect every tile to the central star with no open circuit ends.'), ('Rotate', 'Left click / Space: clockwise. Right click / Enter: counterclockwise.'), ('Navigate', 'Arrow keys move the selection. Z undoes, Y redoes, H gives a hint.'), ('Restart', 'Press R or click Restart to retry the same puzzle from the beginning.'), ('Themes', 'Press T or use the theme button to switch between Dark and Light.'), ('Score', 'Fewer moves, hints and seconds earn more points. Undo and redo count as moves.'), ('Best moves', 'Personal bests are saved separately for each free-play difficulty and each daily puzzle. Hints count as moves.'), ('Daily', 'One deterministic 7×7 puzzle per local calendar date.')]
         for heading, body in instructions:
-            self.label(window, heading, 11, BLUE, True).pack(anchor='w', padx=20)
-            self.label(window, body, 10, TEXT, wraplength=420, justify='left').pack(anchor='w', padx=20, pady=(0, 8))
+            self.label(window, heading, 11, self.palette['BLUE'], True).pack(anchor='w', padx=20)
+            self.label(window, body, 10, self.palette['TEXT'], wraplength=420, justify='left').pack(anchor='w', padx=20, pady=(0, 8))
         self.button(window, 'Back to game', dismiss, True).pack(pady=8)
 
     def show_records(self):
         window, dismiss = self.modal('Local records', '580x490')
-        self.label(window, 'HIGH SCORES', 20, ACCENT, True).pack(anchor='w', padx=18, pady=(16, 8))
-        best_panel = tk.Frame(window, bg=PANEL)
+        self.label(window, 'HIGH SCORES', 20, self.palette['ACCENT'], True).pack(anchor='w', padx=18, pady=(16, 8))
+        best_panel = tk.Frame(window, bg=self.palette['PANEL'])
         best_panel.pack(fill='x', padx=18, pady=(0, 8))
         for difficulty in SIZES:
             best = self.storage.best_moves(difficulty)
-            self.label(best_panel, f'{difficulty}: {best if best is not None else "--"}', 10, ACCENT, True).pack(side='left', padx=(0, 12))
+            self.label(best_panel, f'{difficulty}: {best if best is not None else "--"}', 10, self.palette['ACCENT'], True).pack(side='left', padx=(0, 12))
         seed = daily_seed(date.today().isoformat())
         daily = self.storage.best_moves('Normal', 'Daily', seed)
-        self.label(window, f'Fewest moves today (Daily): {daily if daily is not None else "--"}', 10, MUTED, True).pack(anchor='w', padx=18, pady=(0, 8))
+        self.label(window, f'Fewest moves today (Daily): {daily if daily is not None else "--"}', 10, self.palette['MUTED'], True).pack(anchor='w', padx=18, pady=(0, 8))
         filter_var = tk.StringVar(value='All')
         filter_menu = tk.OptionMenu(window, filter_var, 'All', *SIZES, 'Daily')
+        filter_menu.configure(bg=self.palette['TILE'], fg=self.palette['TEXT'], activebackground=self.palette['BLUE'], activeforeground=self.palette['BUTTON_TEXT'], relief='flat', bd=0, highlightthickness=0, font=(FONT, 10))
+        filter_menu['menu'].configure(bg=self.palette['PANEL'], fg=self.palette['TEXT'], activebackground=self.palette['BLUE'], activeforeground=self.palette['BUTTON_TEXT'])
         filter_menu.pack(anchor='w', padx=18)
-        area = tk.Text(window, bg=BG, fg=TEXT, font=('Consolas', 10), relief='flat', height=14, wrap='none', padx=10, pady=10)
+        area = tk.Text(window, bg=self.palette['BG'], fg=self.palette['TEXT'], font=('Consolas', 10), relief='flat', height=14, wrap='none', padx=10, pady=10)
         area.pack(fill='both', expand=True, padx=18, pady=10)
 
         def populate(*args):
@@ -437,6 +466,7 @@ class CircuitShift:
         self.button(window, 'Close', dismiss).pack(pady=(0, 12))
 
     def close(self):
+        self.root.after_cancel(self.tick_id)
         self.advance_clock()
         self.save()
         self.root.destroy()
