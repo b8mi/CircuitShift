@@ -1,22 +1,29 @@
+
 # CircuitShift
 
-A lightweight, neon-styled circuit puzzle built with Python and Tkinter. Rotate the tiles, restore power to the grid, and try to beat your best score.
+A lightweight circuit puzzle game built with Python and Tkinter. Rotate tiles, reconnect circuits, restore power to the grid, and challenge yourself to solve puzzles in fewer moves.
 
 ![CircuitShift gameplay](assets/gameplay.png)
 
 ## Play
 
-Requires Python 3.9+ with Tkinter. No pip dependencies.
+Requires Python 3.9+ with Tkinter. No external Python packages are required.
 
 ```bash
+git clone https://github.com/b8mi/CircuitShift.git
+cd CircuitShift
 python main.py
 ```
 
-On Debian/Ubuntu, install `python3-tk` if Tkinter is missing. On Windows, the standard Python installer includes Tkinter by default.
+On Debian/Ubuntu, install `python3-tk` if Tkinter is missing. On Windows, Tkinter is included with the standard Python installer.
 
 ## Rules
 
-The star is the power source. Rotate each tile until every tile is connected to it and there are no unmatched wire ends. Mint wires have power; blue-gray wires are disconnected; pink dots mark open ends. There is no time limit, but faster solutions score higher.
+The star represents the power source. Rotate the tiles until every tile receives power and no wire ends are left disconnected.
+
+There is no time limit, but solving puzzles faster and using fewer moves earns a higher score.
+
+## Controls
 
 | Control | Action |
 | --- | --- |
@@ -26,39 +33,123 @@ The star is the power source. Rotate each tile until every tile is connected to 
 | Z / Ctrl+Z | Undo |
 | Y / Ctrl+Y | Redo |
 | H | Apply hint |
-| P / Esc | Pause / resume |
+| R | Restart current puzzle |
+| T | Switch dark/light theme |
+| P / Esc | Pause or resume |
 
 ## Features
 
 - Four board sizes: 5×5, 7×7, 9×9 and 11×11.
-- Random, solvable grids with branching circuits and cycles.
-- A deterministic daily 7×7 challenge based on the local calendar date.
-- Animated electrical pulses, live connection tracking and optional leak markers.
-- Undo/redo, hints, a timer, local records and automatic save/resume.
-- Responsive board layout and mouse/keyboard input.
+- Randomly generated, solvable circuit puzzles.
+- Daily 7×7 puzzle challenge.
+- Animated electrical pulses and live connection tracking.
+- Optional markers for disconnected wire ends.
+- Undo and redo functionality.
+- Hints for difficult puzzles.
+- Live timer and move counter.
+- Personal best move tracking for each difficulty.
+- Separate personal records for daily puzzles.
+- Notifications when a personal move record is beaten.
+- Restart button to retry the same puzzle.
+- Dark and light themes with automatically saved preferences.
+- Local high scores and leaderboards.
+- Automatic progress saving and resuming.
+- Responsive layout with mouse and keyboard support.
+
+## Personal Bests
+
+CircuitShift records the fewest moves you have used to complete a puzzle.
+
+Personal records are tracked separately for each difficulty and daily challenge. Restart a puzzle to attempt a better solution without losing your previous records.
+
+Move records are stored independently of high scores.
+
+## Restarting a Puzzle
+
+Click the Restart button or press R to restore the current puzzle to its original arrangement.
+
+Restarting resets:
+
+- Move counter
+- Timer
+- Hints used
+- Undo and redo history
+
+Your personal records and high scores remain unchanged.
+
+## Themes
+
+CircuitShift supports two visual themes:
+
+- Dark: The original neon-inspired appearance.
+- Light: A brighter interface with contrasting circuit colors.
+
+Click the theme button or press T to switch between themes at any time.
+
+Your selected theme is saved automatically, and switching themes does not interrupt your puzzle.
 
 ## Scoring
 
-A completed puzzle awards `max(0, tiles * 120 - moves * 12 - seconds * 2 - hints * 100)` points. Undo and redo count as moves; a hint counts as a move plus an additional penalty. Records are stored locally in `~/.circuitshift/save.json`. The daily leaderboard keeps the best attempt per daily seed. Free-play scores are comparable within each difficulty.
+Your final score depends on the board size, number of moves, elapsed time and hints used.
 
-## How it works
+```python
+max(0, tiles * 120 - moves * 12 - seconds * 2 - hints * 100)
+```
 
-Each tile stores a four-bit direction mask. The generator builds a randomized spanning tree from the center, adds extra edges, then rotates the resulting tile masks. The engine traverses mutually connected edges using breadth-first search, detects unmatched ends, and accepts any fully powered, leak-free arrangement. Every generated board has at least one solution; uniqueness is not guaranteed. Hints use the original generated arrangement.
+Undo and redo actions count as moves. Hints count as moves and include an additional score penalty.
+
+Progress, preferences, high scores and personal records are stored locally in:
+
+```text
+~/.circuitshift/save.json
+```
+
+## How It Works
+
+Each circuit tile uses a four-bit mask to represent its connections.
+
+A randomized spanning tree generates a connected circuit, with additional edges creating branches and cycles. The tiles are then rotated to scramble the board.
+
+The engine uses breadth-first search (BFS) to determine which tiles receive power and identify disconnected wire ends.
+
+Every generated puzzle has at least one valid solution, although multiple solutions may exist.
+
+## Project Structure
 
 ```text
 CircuitShift/
-├── main.py              Tkinter UI and application controller
-├── engine.py            Generation, bitmask rotation, connectivity and history
-├── storage.py           Local JSON persistence and records
-├── assets/              Gameplay screenshot
-├── tests/               Engine and desktop smoke tests
+├── main.py              Interface and application controller
+├── engine.py            Puzzle generation and game logic
+├── storage.py           Local saves and personal records
+├── assets/              Gameplay screenshots
+├── tests/               Engine and interface tests
 └── .github/workflows/   Continuous integration
 ```
 
 ## Tests
 
+Run the test suite:
+
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The suite checks 400 generated boards across all sizes, 100 hint-driven solutions, rotations, history, persistence, and daily records. For the desktop smoke test, run `python -m tests.gui_smoke` on a graphical desktop, or `xvfb-run -a python -m tests.gui_smoke` on Linux with Xvfb installed.
+Run the graphical interface smoke test:
+
+```bash
+python -m tests.gui_smoke
+```
+
+On Linux with Xvfb:
+
+```bash
+xvfb-run -a python -m tests.gui_smoke
+```
+
+## Feedback and Contributions
+
+Suggestions, bug reports and feature requests are welcome.
+
+Feel free to open an issue, start a discussion or submit a pull request.
+
+https://github.com/b8mi/CircuitShift/discussions
