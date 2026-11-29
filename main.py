@@ -44,6 +44,7 @@ class CircuitShift:
         self.notice = ''
         self.notice_until = 0
         self.geometry = None
+        self.new_move_record = False
         self.leaks = tk.BooleanVar(value=bool(self.storage.data['settings'].get('leaks', True)))
         self.difficulty = tk.StringVar(value=self.game.difficulty)
         self.root.title('CircuitShift | Connect the grid')
@@ -71,7 +72,6 @@ class CircuitShift:
         self.label(title, 'ROTATE  /  CONNECT  /  RECHARGE', 9, MUTED, True, BG).pack(anchor='w')
         self.button(header, 'How to play', self.help).pack(side='right', padx=(8, 0))
         self.button(header, 'Records', self.show_records).pack(side='right')
-
         toolbar = tk.Frame(self.root, bg=PANEL, padx=12, pady=10)
         toolbar.pack(fill='x', padx=24, pady=(0, 10))
         self.mode_label = self.label(toolbar, '', 10, BLUE, True)
@@ -85,24 +85,21 @@ class CircuitShift:
         self.pause_button = self.button(toolbar, 'Pause', self.toggle_pause)
         self.pause_button.pack(side='right')
         tk.Checkbutton(toolbar, text='Show leaks', variable=self.leaks, command=self.toggle_leaks, bg=PANEL, fg=MUTED, selectcolor=TILE, activebackground=PANEL, activeforeground=TEXT, font=(FONT, 10), highlightthickness=0).pack(side='right', padx=8)
-
         stats = tk.Frame(self.root, bg=BG)
         stats.pack(fill='x', padx=24, pady=(0, 8))
         self.values = {}
-        for key, title in [('power', 'POWERED'), ('moves', 'MOVES'), ('time', 'TIME'), ('hints', 'HINTS'), ('best', 'BEST SCORE')]:
+        for key, title in [('power', 'POWERED'), ('moves', 'MOVES'), ('time', 'TIME'), ('hints', 'HINTS'), ('best', 'BEST SCORE'), ('best_moves', 'BEST MOVES')]:
             box = tk.Frame(stats, bg=PANEL, padx=10, pady=6)
             box.pack(side='left', fill='x', expand=True, padx=2)
             self.label(box, title, 9, MUTED, True).pack(anchor='w')
-            self.values[key] = self.label(box, '--', 18, ACCENT if key == 'power' else TEXT, True)
+            self.values[key] = self.label(box, '--', 18, ACCENT if key in ('power', 'best_moves') else TEXT, True)
             self.values[key].pack(anchor='w')
-
         self.canvas = tk.Canvas(self.root, bg=BG, highlightthickness=0, cursor='hand2', takefocus=True)
         self.canvas.pack(fill='both', expand=True, padx=24)
         self.canvas.bind('<Configure>', lambda event: self.draw())
         self.canvas.bind('<Button-1>', lambda event: self.click(event, 1))
         self.canvas.bind('<Button-3>', lambda event: self.click(event, -1))
         self.canvas.bind('<Button-2>', lambda event: self.click(event, -1))
-
         footer = tk.Frame(self.root, bg=BG)
         footer.pack(fill='x', padx=24, pady=(8, 18))
         self.undo_button = self.button(footer, 'Undo  Z', self.undo)
@@ -179,10 +176,18 @@ class CircuitShift:
             self.flash('Hint applied · score penalty')
             self.after_move()
 
+    def current_best_moves(self):
+        return self.storage.best_moves(self.game.difficulty, self.game.mode, self.game.seed)
+
     def after_move(self):
         if self.game.analysis.solved:
+            previous = self.current_best_moves()
             self.storage.record(self.game, date.today().isoformat())
-            self.flash('Grid restored! Score: ' + str(self.game.score), 3600)
+            self.new_move_record = not (previous is not None and self.game.moves >= previous) and self.current_best_moves() == self.game.moves
+            if self.new_move_record:
+                self.flash(f'New move record: {self.game.moves} moves!', 3600)
+            else:
+                self.flash('Grid restored! Score: ' + str(self.game.score), 3600)
         self.save()
         self.refresh()
 
@@ -224,6 +229,7 @@ class CircuitShift:
         self.hint_tile = None
         self.notice = ''
         self.notice_until = 0
+        self.new_move_record = False
         self.save()
         self.refresh()
         self.canvas.focus_set()
@@ -254,6 +260,8 @@ class CircuitShift:
         self.values['time'].configure(text=clock_text(self.game.elapsed))
         scores = [r['score'] for r in self.storage.data['records'] if r['difficulty'] == self.game.difficulty and r['mode'] == self.game.mode]
         self.values['best'].configure(text=str(max(scores, default=0)))
+        best = self.current_best_moves()
+        self.values['best_moves'].configure(text='--' if best is None else str(best))
         self.mode_label.configure(text=f'{self.game.mode.upper()} / {self.game.size}×{self.game.size}')
         locked = self.paused or state.solved
         self.undo_button.configure(state='normal' if self.game.history and not locked else 'disabled')
@@ -325,10 +333,17 @@ class CircuitShift:
         c.create_rectangle(0, 0, width, height, fill=BG, stipple='gray50', outline='')
         cx, cy = width / 2, height / 2
         half = min(190, width / 2 - 12)
-        c.create_rectangle(cx - half, cy - 83, cx + half, cy + 83, fill=PANEL, outline=ACCENT if solved else BLUE, width=2)
-        c.create_text(cx, cy - 46, text='GRID RESTORED' if solved else 'PAUSED', fill=ACCENT if solved else TEXT, font=(FONT, 22, 'bold'))
-        c.create_text(cx, cy - 8, text=f'{self.game.score:,} points  /  {clock_text(self.game.elapsed)}' if solved else 'Your progress is saved.', fill=MUTED, font=(FONT, 12))
-        c.create_text(cx, cy + 35, text='Start a new puzzle above' if solved else 'Press P or Resume to continue', fill=TEXT, font=(FONT, 11))
+        c.create_rectangle(cx - half, cy - 93, cx + half, cy + 93, fill=PANEL, outline=ACCENT if solved else BLUE, width=2)
+        c.create_text(cx, cy - 55, text='GRID RESTORED' if solved else 'PAUSED', fill=ACCENT if solved else TEXT, font=(FONT, 22, 'bold'))
+        c.create_text(cx, cy - 20, text=f'{self.game.score:,} points  /  {clock_text(self.game.elapsed)}' if solved else 'Your progress is saved.', fill=MUTED, font=(FONT, 12))
+        if solved:
+            best = self.current_best_moves()
+            best_text = '--' if best is None else str(best)
+            summary = f'{self.game.moves} moves  /  Best: {best_text}'
+            if self.new_move_record:
+                summary = f'New personal best! {self.game.moves} moves'
+            c.create_text(cx, cy + 10, text=summary, fill=ACCENT if self.new_move_record else TEXT, font=(FONT, 11, 'bold'))
+        c.create_text(cx, cy + 49, text='Start a new puzzle above' if solved else 'Press P or Resume to continue', fill=TEXT, font=(FONT, 11))
 
     def tick(self):
         self.advance_clock()
@@ -368,17 +383,25 @@ class CircuitShift:
         return window, dismiss
 
     def help(self):
-        window, dismiss = self.modal('How to play', '470x420')
+        window, dismiss = self.modal('How to play', '470x470')
         self.label(window, 'CONNECT THE GRID', 20, ACCENT, True).pack(anchor='w', padx=20, pady=(20, 12))
-        instructions = [('Goal', 'Connect every tile to the central star with no open circuit ends.'), ('Rotate', 'Left click / Space: clockwise. Right click / Enter: counterclockwise.'), ('Navigate', 'Arrow keys move the selection. Z undoes, Y redoes, H gives a hint.'), ('Score', 'Fewer moves, hints and seconds earn more points. Undo and redo count as moves.'), ('Daily', 'One deterministic 7×7 puzzle per local calendar date.')]
+        instructions = [('Goal', 'Connect every tile to the central star with no open circuit ends.'), ('Rotate', 'Left click / Space: clockwise. Right click / Enter: counterclockwise.'), ('Navigate', 'Arrow keys move the selection. Z undoes, Y redoes, H gives a hint.'), ('Score', 'Fewer moves, hints and seconds earn more points. Undo and redo count as moves.'), ('Best moves', 'Personal bests are saved separately for each free-play difficulty and each daily puzzle. Hints count as moves.'), ('Daily', 'One deterministic 7×7 puzzle per local calendar date.')]
         for heading, body in instructions:
             self.label(window, heading, 11, BLUE, True).pack(anchor='w', padx=20)
             self.label(window, body, 10, TEXT, wraplength=420, justify='left').pack(anchor='w', padx=20, pady=(0, 8))
         self.button(window, 'Back to game', dismiss, True).pack(pady=8)
 
     def show_records(self):
-        window, dismiss = self.modal('Local records', '580x440')
-        self.label(window, 'HIGH SCORES', 20, ACCENT, True).pack(anchor='w', padx=18, pady=16)
+        window, dismiss = self.modal('Local records', '580x490')
+        self.label(window, 'HIGH SCORES', 20, ACCENT, True).pack(anchor='w', padx=18, pady=(16, 8))
+        best_panel = tk.Frame(window, bg=PANEL)
+        best_panel.pack(fill='x', padx=18, pady=(0, 8))
+        for difficulty in SIZES:
+            best = self.storage.best_moves(difficulty)
+            self.label(best_panel, f'{difficulty}: {best if best is not None else "--"}', 10, ACCENT, True).pack(side='left', padx=(0, 12))
+        seed = daily_seed(date.today().isoformat())
+        daily = self.storage.best_moves('Normal', 'Daily', seed)
+        self.label(window, f'Fewest moves today (Daily): {daily if daily is not None else "--"}', 10, MUTED, True).pack(anchor='w', padx=18, pady=(0, 8))
         filter_var = tk.StringVar(value='All')
         filter_menu = tk.OptionMenu(window, filter_var, 'All', *SIZES, 'Daily')
         filter_menu.pack(anchor='w', padx=18)
