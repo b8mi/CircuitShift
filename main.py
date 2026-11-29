@@ -108,12 +108,13 @@ class CircuitShift:
         self.redo_button.pack(side='left', padx=6)
         self.hint_button = self.button(footer, 'Hint  H', self.hint)
         self.hint_button.pack(side='left')
+        self.button(footer, 'Restart  R', self.restart).pack(side='left', padx=6)
         self.status = self.label(footer, '', 10, MUTED, False, BG, anchor='e', justify='right')
         self.status.pack(side='right', fill='x', expand=True, padx=(8, 0))
         self.canvas.focus_set()
 
     def bind_keys(self):
-        bindings = {'<Up>': lambda: self.select(-1, 0), '<Down>': lambda: self.select(1, 0), '<Left>': lambda: self.select(0, -1), '<Right>': lambda: self.select(0, 1), '<space>': lambda: self.turn(self.selected, 1), '<Return>': lambda: self.turn(self.selected, -1), '<z>': self.undo, '<y>': self.redo, '<h>': self.hint, '<p>': self.toggle_pause, '<Escape>': self.toggle_pause, '<Control-z>': self.undo, '<Control-y>': self.redo}
+        bindings = {'<Up>': lambda: self.select(-1, 0), '<Down>': lambda: self.select(1, 0), '<Left>': lambda: self.select(0, -1), '<Right>': lambda: self.select(0, 1), '<space>': lambda: self.turn(self.selected, 1), '<Return>': lambda: self.turn(self.selected, -1), '<z>': self.undo, '<y>': self.redo, '<h>': self.hint, '<r>': self.restart, '<R>': self.restart, '<p>': self.toggle_pause, '<Escape>': self.toggle_pause, '<Control-z>': self.undo, '<Control-y>': self.redo}
         for key, action in bindings.items():
             self.root.bind(key, lambda event, fn=action: self.key_action(fn))
 
@@ -209,13 +210,15 @@ class CircuitShift:
         self.save()
         self.refresh()
 
-    def confirm_new(self):
+    def confirm_new(self, restarting=False):
         if self.game.analysis.solved or self.game.moves == 0:
             return True
         was_paused = self.paused
         self.advance_clock()
         self.paused = True
-        answer = messagebox.askyesno('New puzzle', 'Replace your current puzzle? Its progress will be lost.', parent=self.root)
+        title = 'Restart puzzle' if restarting else 'New puzzle'
+        message = 'Restart the current puzzle? Your progress will be reset.' if restarting else 'Replace your current puzzle? Its progress will be lost.'
+        answer = messagebox.askyesno(title, message, parent=self.root)
         self.paused = was_paused
         self.last_tick = time.monotonic()
         return answer
@@ -226,13 +229,21 @@ class CircuitShift:
         self.difficulty.set(game.difficulty)
         self.paused = False
         self.last_tick = time.monotonic()
+        self.last_save = self.last_tick
         self.hint_tile = None
+        self.hint_until = 0
         self.notice = ''
         self.notice_until = 0
         self.new_move_record = False
         self.save()
         self.refresh()
         self.canvas.focus_set()
+
+    def restart(self):
+        if self.confirm_new(restarting=True):
+            self.start(Game(self.game.difficulty, self.game.seed, self.game.mode))
+            self.flash('Puzzle restarted')
+            self.refresh()
 
     def new_free(self):
         if self.confirm_new():
@@ -343,7 +354,7 @@ class CircuitShift:
             if self.new_move_record:
                 summary = f'New personal best! {self.game.moves} moves'
             c.create_text(cx, cy + 10, text=summary, fill=ACCENT if self.new_move_record else TEXT, font=(FONT, 11, 'bold'))
-        c.create_text(cx, cy + 49, text='Start a new puzzle above' if solved else 'Press P or Resume to continue', fill=TEXT, font=(FONT, 11))
+        c.create_text(cx, cy + 49, text='Press R to retry or start a new puzzle' if solved else 'Press P or Resume to continue', fill=TEXT, font=(FONT, 11))
 
     def tick(self):
         self.advance_clock()
@@ -383,9 +394,9 @@ class CircuitShift:
         return window, dismiss
 
     def help(self):
-        window, dismiss = self.modal('How to play', '470x470')
+        window, dismiss = self.modal('How to play', '470x530')
         self.label(window, 'CONNECT THE GRID', 20, ACCENT, True).pack(anchor='w', padx=20, pady=(20, 12))
-        instructions = [('Goal', 'Connect every tile to the central star with no open circuit ends.'), ('Rotate', 'Left click / Space: clockwise. Right click / Enter: counterclockwise.'), ('Navigate', 'Arrow keys move the selection. Z undoes, Y redoes, H gives a hint.'), ('Score', 'Fewer moves, hints and seconds earn more points. Undo and redo count as moves.'), ('Best moves', 'Personal bests are saved separately for each free-play difficulty and each daily puzzle. Hints count as moves.'), ('Daily', 'One deterministic 7×7 puzzle per local calendar date.')]
+        instructions = [('Goal', 'Connect every tile to the central star with no open circuit ends.'), ('Rotate', 'Left click / Space: clockwise. Right click / Enter: counterclockwise.'), ('Navigate', 'Arrow keys move the selection. Z undoes, Y redoes, H gives a hint.'), ('Restart', 'Press R or click Restart to retry the same puzzle from the beginning.'), ('Score', 'Fewer moves, hints and seconds earn more points. Undo and redo count as moves.'), ('Best moves', 'Personal bests are saved separately for each free-play difficulty and each daily puzzle. Hints count as moves.'), ('Daily', 'One deterministic 7×7 puzzle per local calendar date.')]
         for heading, body in instructions:
             self.label(window, heading, 11, BLUE, True).pack(anchor='w', padx=20)
             self.label(window, body, 10, TEXT, wraplength=420, justify='left').pack(anchor='w', padx=20, pady=(0, 8))
