@@ -1,6 +1,6 @@
-import random
 from collections import deque
 from dataclasses import dataclass
+import random
 
 N, E, S, W = 1, 2, 4, 8
 DIRECTIONS = ((N, -1, 0, S), (E, 0, 1, W), (S, 1, 0, N), (W, 0, -1, E))
